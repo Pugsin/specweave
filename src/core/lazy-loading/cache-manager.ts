@@ -357,36 +357,83 @@ export class PluginCacheManager {
 
         // Check if already registered in Claude's registry
         const alreadyRegistered = this.isPluginRegistered(pluginName);
-        if (!force && alreadyRegistered) {
-          logger.debug(`Plugin already registered: ${pluginName}`);
+        const alreadyInActiveDir = fs.existsSync(destPath);
+
+        if (!force && alreadyRegistered && alreadyInActiveDir) {
+          logger.debug(`Plugin already registered and in active directory: ${pluginName}`);
+          // Skip - plugin is already fully installed (don't increment counter)
           continue;
         }
 
-        let installed = false;
+        // If registered but not in active directory, need to copy
+        if (alreadyRegistered && !alreadyInActiveDir) {
+          logger.debug(
+            `Plugin registered but not in active directory, copying: ${pluginName}`
+          );
+        }
 
-        // Strategy 1: Try Claude CLI installation (preferred)
-        if (useCliInstall) {
+        // Track if plugin is already registered (will skip CLI/registry install)
+        let installed = alreadyRegistered;
+
+        // Strategy 1: Try Claude CLI installation (preferred) - skip if already registered
+        if (!alreadyRegistered && useCliInstall) {
           installed = await this.installPluginViaCli(pluginName);
           if (installed) {
             logger.debug(`Plugin installed via CLI: ${pluginName}`);
           }
         }
 
-        // Strategy 2: Fallback to direct registry update
-        if (!installed) {
+        // Strategy 2: Fallback to direct registry update - skip if already registered
+        if (!alreadyRegistered && !installed) {
           installed = await this.installPluginViaRegistry(pluginName, sourcePath);
           if (installed) {
             logger.debug(`Plugin installed via registry: ${pluginName}`);
           }
         }
 
-        // Strategy 3: Also copy to skills directory (backward compatibility)
-        if (!fs.existsSync(destPath) || force) {
+        // Strategy 3: Also copy to skills directory (for immediate availability)
+        // This is crucial for test environments and ensures skills are hot-loaded
+        const destPathExists = fs.existsSync(destPath);
+        if (!destPathExists || force) {
           try {
+            // Verify source exists before copying
+            if (!fs.existsSync(sourcePath)) {
+              throw new Error(`Source path does not exist: ${sourcePath}`);
+            }
+
             await this.copyDirectory(sourcePath, destPath);
+
+            // Verify the copy actually created the destination
+            if (!fs.existsSync(destPath)) {
+              throw new Error(`Copy completed but destination does not exist: ${destPath}`);
+            }
+
+            // Mark as installed if copy succeeds (fallback for test environments)
+            if (!installed) {
+              installed = true;
+              logger.debug(`Plugin installed via directory copy: ${pluginName}`);
+            }
           } catch (copyError) {
-            logger.warn(`Failed to copy plugin to skills dir: ${pluginName}`);
+            const errorMsg =
+              copyError instanceof Error ? copyError.message : String(copyError);
+            logger.error(`Failed to copy plugin to skills dir: ${pluginName}: ${errorMsg}`);
+
+            // In test environments, copy failure is critical - re-throw for visibility
+            if (process.env.NODE_ENV === 'test' || process.env.VITEST) {
+              throw new Error(
+                `Plugin copy failed in test environment: ${pluginName} - ${errorMsg}`
+              );
+            }
+
+            // If we relied solely on the copy (no prior install method worked), mark as failed
+            if (!installed) {
+              installed = false;
+            }
           }
+        } else if (!installed) {
+          // If already exists in skills directory, count as installed
+          installed = true;
+          logger.debug(`Plugin already in skills directory: ${pluginName}`);
         }
 
         if (installed) {
@@ -401,7 +448,9 @@ export class PluginCacheManager {
 
       // Update state file with detailed analytics
       await this.updateState((state) => {
-        const newlyLoaded = pluginsToInstall.filter((p) => this.isPluginRegistered(p));
+        const newlyLoaded = pluginsToInstall.filter(
+          (p) => this.isPluginRegistered(p) || this.isPluginLoaded(p)
+        );
         state.loadedPlugins = [...new Set([...state.loadedPlugins, ...newlyLoaded])];
         state.lastUpdated = new Date().toISOString();
         state.analytics.totalLoads++;
