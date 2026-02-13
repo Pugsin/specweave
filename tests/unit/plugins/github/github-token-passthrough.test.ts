@@ -81,6 +81,8 @@ describe('GitHub CLI Token Passthrough Pattern', () => {
 
     it('should return process.env directly when no token provided', () => {
       process.env.CUSTOM_VAR = 'test_value';
+      // Ensure no GH_TOKEN exists in the environment for this test
+      delete process.env.GH_TOKEN;
 
       const getGhEnv = createGetGhEnv(undefined);
       const env = getGhEnv();

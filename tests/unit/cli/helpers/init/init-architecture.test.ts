@@ -53,8 +53,18 @@ describe('init-architecture (integration)', () => {
       writeFileSync(path.join(dir, '.env'), 'GITHUB_TOKEN=standalone-test\n');
       mockExecFileNoThrowSync.mockReturnValue({ stdout: '', exitCode: 1 });
 
+      // Save and clear environment tokens to ensure test uses .env file
+      const savedGhToken = process.env.GH_TOKEN;
+      const savedGithubToken = process.env.GITHUB_TOKEN;
+      delete process.env.GH_TOKEN;
+      delete process.env.GITHUB_TOKEN;
+
       const result = detectCredentials(dir, 'github');
       expect(result).toBe('standalone-test');
+
+      // Restore environment tokens
+      if (savedGhToken !== undefined) process.env.GH_TOKEN = savedGhToken;
+      if (savedGithubToken !== undefined) process.env.GITHUB_TOKEN = savedGithubToken;
 
       fsPromises.rm(dir, { recursive: true, force: true }).catch(() => {});
     });
