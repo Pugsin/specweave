@@ -36,6 +36,8 @@ describe('GitHub CLI Token Passthrough Pattern', () => {
 
   beforeEach(() => {
     originalEnv = { ...process.env };
+    // Clean up GH_TOKEN to ensure tests don't pick up CI environment tokens
+    delete process.env.GH_TOKEN;
   });
 
   afterEach(() => {

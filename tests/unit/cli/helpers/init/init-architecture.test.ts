@@ -30,6 +30,20 @@ function tmpPath(name: string): string {
 }
 
 describe('init-architecture (integration)', () => {
+  let originalEnv: NodeJS.ProcessEnv;
+
+  beforeEach(() => {
+    originalEnv = { ...process.env };
+    // Clean up tokens to ensure tests don't pick up CI environment tokens
+    delete process.env.GH_TOKEN;
+    delete process.env.GITHUB_TOKEN;
+  });
+
+  afterEach(() => {
+    // Restore original env
+    process.env = originalEnv;
+  });
+
   // ─── Standalone function tests ────────────────────────────────
 
   describe('phase functions are standalone and independent', () => {

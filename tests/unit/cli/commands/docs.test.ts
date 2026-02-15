@@ -17,6 +17,7 @@ const {
   MockDocsValidator,
   mockLaunchPreview,
   mockKillAllDocusaurusProcesses,
+  mockKillProcessOnPort,
   mockBuildStaticSite,
   mockIsSetupNeeded,
   mockQuickSetup,
@@ -37,6 +38,7 @@ const {
 
   const _mockLaunchPreview = vi.fn();
   const _mockKillAllDocusaurusProcesses = vi.fn();
+  const _mockKillProcessOnPort = vi.fn();
   const _mockBuildStaticSite = vi.fn();
   const _mockIsSetupNeeded = vi.fn();
   const _mockQuickSetup = vi.fn();
@@ -50,6 +52,7 @@ const {
     MockDocsValidator: _MockDocsValidator,
     mockLaunchPreview: _mockLaunchPreview,
     mockKillAllDocusaurusProcesses: _mockKillAllDocusaurusProcesses,
+    mockKillProcessOnPort: _mockKillProcessOnPort,
     mockBuildStaticSite: _mockBuildStaticSite,
     mockIsSetupNeeded: _mockIsSetupNeeded,
     mockQuickSetup: _mockQuickSetup,
@@ -71,6 +74,7 @@ vi.mock('../../../../src/utils/docs-validator.js', () => ({
 vi.mock('../../../../src/utils/docs-preview/index.js', () => ({
   launchPreview: mockLaunchPreview,
   killAllDocusaurusProcesses: mockKillAllDocusaurusProcesses,
+  killProcessOnPort: mockKillProcessOnPort,
   buildStaticSite: mockBuildStaticSite,
   isSetupNeeded: mockIsSetupNeeded,
   quickSetup: mockQuickSetup,
@@ -120,6 +124,7 @@ describe('docs commands', () => {
     mockExistsSync.mockReturnValue(true);
     mockValidate.mockResolvedValue(makeValidationResult());
     mockKillAllDocusaurusProcesses.mockResolvedValue(0);
+    mockKillProcessOnPort.mockResolvedValue(false);
   });
 
   afterEach(() => {
